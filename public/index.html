@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyToolCamera — Công cụ cấu hình Camera IP hàng loạt</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="header-bar">
+      <div class="brand-wrap">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>MyToolCamera</h1>
+          <p class="subtitle">Quét LAN đa lớp (SADP · ONVIF · TCP · ARP) &amp; Cấu hình Camera IP hàng loạt</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="project-switcher" title="Chọn, lưu hoặc đồng bộ hồ sơ dự án dùng chung trong công ty">
+          <select id="projectSelect" class="input w-184" aria-label="Chọn hồ sơ dự án"></select>
+          <button id="btnAddProject" class="btn btn-primary btn-sm" type="button" title="Tạo hồ sơ dự án mới">+ Thêm hồ sơ</button>
+          <button id="btnSaveProject" class="btn btn-soft btn-sm" type="button" title="Lưu cấu hình & danh sách camera vào hồ sơ hiện tại">Lưu</button>
+          <button id="btnSyncNow" class="btn btn-soft btn-sm" type="button" title="Đồng bộ ngay hồ sơ mới nhất từ thư mục chung / Cloud">Đồng bộ</button>
+          <button id="btnManageProjects" class="btn btn-soft btn-sm" type="button" title="Quản lý danh sách hồ sơ & cài đặt đồng bộ nhóm">Quản lý</button>
+        </div>
+        <input id="siteNameInput" type="hidden" value="Công trình mặc định" />
+        <span class="live-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          LAN Portable · Go
+        </span>
+        <button id="btnThemeToggle" class="btn btn-icon btn-soft" type="button" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
+          <svg id="iconThemeSun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="iconThemeMoon" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Tổng quan thiết bị">
+      <div class="kpi-card">
+        <span class="kpi-label">Tổng camera</span>
+        <strong id="kpiTotal" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Đang chọn thao tác</span>
+        <strong id="kpiSelected" class="kpi-value kpi-primary">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Thao tác thành công</span>
+        <strong id="kpiSuccess" class="kpi-value kpi-success">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Lỗi / Cần kiểm tra</span>
+        <strong id="kpiError" class="kpi-value kpi-danger">0</strong>
+      </div>
+    </section>
+
+    <!-- Shared Auth, Scan Scope & Presets -->
+    <details id="sharedSettings" class="card shared-settings" open>
+      <summary class="settings-summary">
+        <span class="summary-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          Kết nối camera, vùng quét &amp; Hồ sơ mẫu
+        </span>
+        <span id="connSummaryPill" class="summary-pill">admin · 192.168.1.1-254 · Port 80</span>
+        <span class="summary-chevron" aria-hidden="true"></span>
+      </summary>
+
+      <div class="settings-content">
+        <div class="form-row">
+          <div class="field">
+            <label for="globalUser">Tài khoản</label>
+            <input id="globalUser" type="text" class="input w-120" value="admin" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="globalPass">Mật khẩu chung</label>
+            <div class="input-with-btn">
+              <input id="globalPass" type="password" class="input w-160" placeholder="Mật khẩu camera..." autocomplete="off" />
+              <button id="btnToggleGlobalPass" type="button" class="inline-eye-btn" title="Hiện / Ẩn mật khẩu" aria-label="Hiện hoặc ẩn mật khẩu">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="globalPort">Cổng HTTP</label>
+            <input id="globalPort" type="number" class="input w-80" value="80" min="1" max="65535" />
+          </div>
+          <div class="field">
+            <label for="nicSelect">Card mạng LAN</label>
+            <select id="nicSelect" class="input w-240"></select>
+          </div>
+          <div class="field">
+            <label>Dải Subnet nguồn</label>
+            <div class="octet-group">
+              <input id="srcO1" type="number" class="input w-56" value="192" min="0" max="255" aria-label="Octet 1" />
+              <span class="octet-sep">.</span>
+              <input id="srcO2" type="number" class="input w-56" value="168" min="0" max="255" aria-label="Octet 2" />
+              <span class="octet-sep">.</span>
+              <input id="srcO3" type="number" class="input w-56" value="1" min="0" max="255" aria-label="Octet 3" />
+              <span class="octet-suffix">.x</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Phạm vi Host</label>
+            <div class="octet-group">
+              <input id="srcFrom" type="number" class="input w-64" value="1" min="1" max="254" aria-label="Host bắt đầu" />
+              <span class="octet-sep">→</span>
+              <input id="srcTo" type="number" class="input w-64" value="254" min="1" max="254" aria-label="Host kết thúc" />
+            </div>
+          </div>
+          <div class="field field-bottom">
+            <label class="check-label">
+              <input id="enablePortScan" type="checkbox" checked />
+              Quét sâu TCP
+            </label>
+          </div>
+        </div>
+
+        <!-- Preset Bar -->
+        <div class="preset-bar mt-2">
+          <span class="preset-label">Hồ sơ cấu hình mẫu:</span>
+          <select id="presetSelect" class="input w-224" aria-label="Chọn hồ sơ mẫu"></select>
+          <button id="btnLoadPreset" type="button" class="btn btn-soft btn-sm">Áp dụng mẫu</button>
+          <button id="btnSavePreset" type="button" class="btn btn-soft btn-sm">Lưu mẫu hiện tại</button>
+          <button id="btnDeletePreset" type="button" class="btn btn-soft btn-sm">Xóa mẫu</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- Main Configuration Workspace -->
+    <section class="workspace-section">
+      <nav class="tab-nav" role="tablist" aria-label="Chức năng cấu hình hàng loạt">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-ip">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          Đổi IP
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-password">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Mật khẩu &amp; Kích hoạt
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-time">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Đồng bộ giờ
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-video">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+          FPS &amp; Bitrate
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-osd">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+          Tên OSD
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-tracking">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+          Tracking PTZ
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-motion">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><path d="m9 12 2 2 4-4"/></svg>
+          Motion Detection
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-rtsp">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5m8.4 8.5c2.3-2.3 2.3-6.1 0-8.5m2.9 11.4c3.9-3.9 3.9-10.3 0-14.2"/><circle cx="12" cy="12" r="2"/></svg>
+          RTSP &amp; ONVIF
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-system">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          Hệ thống &amp; Báo cáo
+        </button>
+      </nav>
+
+      <!-- TAB 1: ĐỔI IP -->
+      <section id="tab-ip" class="tab-panel active">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Đổi dải IP đích &amp; Cập nhật Gateway</h2>
+            <div class="segmented-control" role="radiogroup" aria-label="Chế độ cấp IP">
+              <button id="modePreserveBtn" type="button" class="seg-btn active" data-mode="preserve_octet">Giữ đuôi cũ (.xx)</button>
+              <button id="modeSequentialBtn" type="button" class="seg-btn" data-mode="sequential">Tăng tuần tự (+1)</button>
+            </div>
+          </div>
+          <div class="grid-2-col">
+            <div class="sub-box">
+              <div id="dstPrefixGroup" class="form-row">
+                <span class="lbl-fixed">Dải IP đích</span>
+                <div class="octet-group">
+                  <input id="dstO1" type="number" class="input w-56" value="192" min="0" max="255" aria-label="Đích octet 1" />
+                  <span class="octet-sep">.</span>
+                  <input id="dstO2" type="number" class="input w-56" value="168" min="0" max="255" aria-label="Đích octet 2" />
+                  <span class="octet-sep">.</span>
+                  <input id="dstO3" type="number" class="input w-56" value="2" min="0" max="255" aria-label="Đích octet 3" />
+                  <span class="octet-suffix">.xx</span>
+                </div>
+                <label class="check-label ml-1">
+                  <input id="dstDhcp" type="checkbox" /> DHCP tự động
+                </label>
+              </div>
+              <div id="dstStartIpGroup" class="form-row hidden">
+                <label class="lbl-fixed" for="dstStartIp">IP bắt đầu</label>
+                <input id="dstStartIp" type="text" class="input w-160 mono" value="192.168.2.101" />
+                <span class="hint">Tăng +1 cho mỗi camera đã chọn</span>
+              </div>
+              <div class="form-row mt-2">
+                <label class="lbl-fixed" for="dstMask">Subnet mask</label>
+                <input id="dstMask" type="text" class="input w-144 mono" value="255.255.255.0" />
+                <label class="lbl-inline" for="dstGateway">Gateway</label>
+                <input id="dstGateway" type="text" class="input w-144 mono" value="192.168.2.1" />
+              </div>
+              <div class="form-row mt-2">
+                <label class="lbl-fixed" for="dstDns1">DNS 1</label>
+                <input id="dstDns1" type="text" class="input w-144 mono" value="8.8.8.8" />
+                <label class="lbl-inline" for="dstDns2">DNS 2</label>
+                <input id="dstDns2" type="text" class="input w-144 mono" placeholder="(tùy chọn)" />
+              </div>
+            </div>
+
+            <div class="sub-box sub-box-stack">
+              <div>
+                <div class="sub-box-title">Chỉ đổi Default Gateway</div>
+                <p class="hint mt-1">Giữ nguyên IP tĩnh, Subnet mask và DNS hiện tại của camera.</p>
+              </div>
+              <div class="form-row mt-2">
+                <label for="onlyGatewayInput">Gateway mới</label>
+                <input id="onlyGatewayInput" type="text" class="input w-152 mono" value="192.168.1.254" />
+                <button id="btnChangeGateway" class="btn btn-soft" type="button" disabled>Đổi riêng Gateway</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button id="btnClearCustomIps" class="btn btn-soft hidden" type="button">Xóa IP nhập từ CSV</button>
+            <button id="btnApplyIp" class="btn btn-primary" type="button" disabled>Đổi IP các camera đã chọn</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MẬT KHẨU & KÍCH HOẠT -->
+      <section id="tab-password" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Đổi mật khẩu &amp; Kích hoạt camera mới</h2>
+            <span class="hint">Hikvision: 8–16 ký tự, tối thiểu 2 nhóm ký tự, không chứa tên user</span>
+          </div>
+          <div class="grid-2-col">
+            <div class="sub-box">
+              <div class="sub-box-title">Đổi mật khẩu hàng loạt</div>
+              <div class="form-row mt-2">
+                <div class="field">
+                  <label for="newPass1">Mật khẩu mới</label>
+                  <input id="newPass1" type="password" class="input w-160" autocomplete="new-password" />
+                </div>
+                <div class="field">
+                  <label for="newPass2">Nhập lại</label>
+                  <input id="newPass2" type="password" class="input w-160" autocomplete="new-password" />
+                </div>
+                <div class="field">
+                  <label for="passDelay">Nghỉ (giây)</label>
+                  <input id="passDelay" type="number" class="input w-72" value="2" min="0" max="30" />
+                </div>
+              </div>
+              <div class="form-row mt-2">
+                <label class="check-label">
+                  <input id="showPassCheck" type="checkbox" />
+                  Hiện mật khẩu
+                </label>
+                <button id="btnApplyPass" class="btn btn-primary ml-auto" type="button" disabled>Đổi mật khẩu đã chọn</button>
+              </div>
+            </div>
+
+            <div class="sub-box sub-box-stack">
+              <div>
+                <div class="sub-box-title">Kích hoạt camera mới khui hộp (Activate)</div>
+                <p class="hint mt-1">Đặt mật khẩu kích hoạt lần đầu qua Hikvision ISAPI / SADP UDP hoặc Dahua CGI cho các camera chưa kích hoạt.</p>
+              </div>
+              <div class="form-row mt-2">
+                <div class="field">
+                  <label for="activatePass">Mật khẩu kích hoạt</label>
+                  <input id="activatePass" type="password" class="input w-184" placeholder="VD: Admin@1234" autocomplete="new-password" />
+                </div>
+                <div class="field field-bottom ml-auto">
+                  <button id="btnActivateCams" class="btn btn-success" type="button" disabled>Kích hoạt các cam đã chọn</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ĐỒNG BỘ GIỜ -->
+      <section id="tab-time" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Đồng bộ thời gian thủ công</h2>
+            <span class="hint">Chuyển camera sang chỉnh giờ thủ công và tắt NTP</span>
+          </div>
+          <div class="form-row">
+            <label for="gmtOffset">Múi giờ (GMT)</label>
+            <input id="gmtOffset" type="number" class="input w-72 mono" value="7" min="-12" max="14" />
+            <span class="lbl-inline">Giờ áp dụng:</span>
+            <strong id="pcClockText" class="clock-badge">--/--/---- --:--:-- (GMT+7)</strong>
+            <button id="btnSyncTime" class="btn btn-primary ml-auto" type="button" disabled>Đồng bộ giờ các camera đã chọn</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: FPS & BITRATE -->
+      <section id="tab-video" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cấu hình luồng Video (Main &amp; Sub stream)</h2>
+            <div class="quick-presets">
+              <button type="button" class="pill-btn" data-vpreset="factory">Nhà xưởng (25fps · 2048K)</button>
+              <button type="button" class="pill-btn" data-vpreset="office">Văn phòng (15fps · 1024K)</button>
+              <button type="button" class="pill-btn" data-vpreset="eco">Tiết kiệm (12fps · 768K · H.265)</button>
+            </div>
+          </div>
+          <div class="sub-box">
+            <div class="form-row">
+              <span class="lbl-fixed">Main stream</span>
+              <label for="mainFps">FPS</label><input id="mainFps" type="number" class="input w-64 mono" value="25" min="1" max="60" />
+              <label class="lbl-inline" for="mainBitrate">Bitrate (Kbps)</label><input id="mainBitrate" type="number" class="input w-88 mono" value="2048" min="128" max="16384" />
+              <label class="lbl-inline" for="mainIframe">I-frame</label><input id="mainIframe" type="number" class="input w-64 mono" value="50" min="1" max="200" />
+              <label class="lbl-inline" for="bitrateType">Kiểu</label>
+              <select id="bitrateType" class="input w-88"><option value="VBR">VBR</option><option value="CBR">CBR</option></select>
+            </div>
+            <div class="form-row mt-2">
+              <span class="lbl-fixed">Sub stream</span>
+              <label for="subFps">FPS</label><input id="subFps" type="number" class="input w-64 mono" value="15" min="1" max="60" />
+              <label class="lbl-inline" for="subBitrate">Bitrate (Kbps)</label><input id="subBitrate" type="number" class="input w-88 mono" value="768" min="64" max="8192" />
+              <label class="lbl-inline" for="subIframe">I-frame</label><input id="subIframe" type="number" class="input w-64 mono" value="30" min="1" max="200" />
+              <label class="lbl-inline" for="subCodec">Chuẩn nén</label>
+              <select id="subCodec" class="input w-120"><option value="keep">Giữ nguyên</option><option value="H.264">H.264</option><option value="H.265">H.265</option></select>
+            </div>
+          </div>
+          <div class="form-row mt-2">
+            <label class="check-label"><input id="changeIframe" type="checkbox" /> Đổi I-frame theo giá trị trên</label>
+            <label class="check-label ml-2"><input id="disableDynAnalysis" type="checkbox" checked /> Tắt Dynamic Analysis</label>
+            <label class="check-label text-danger ml-2"><input id="disableMotionEvent" type="checkbox" /> Tắt hẳn Motion Event</label>
+            <button id="btnApplyVideo" class="btn btn-primary ml-auto" type="button" disabled>Áp dụng cấu hình Video</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: OSD -->
+      <section id="tab-osd" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Đặt tên OSD hiển thị trên hình</h2>
+            <span class="hint">Bấm biểu tượng máy ảnh trên mỗi dòng để xem ảnh chụp thực tế và đặt tên OSD ngay</span>
+          </div>
+          <div class="form-row">
+            <label for="osdPrefix">Tiền tố</label>
+            <input id="osdPrefix" type="text" class="input w-160" value="K894" />
+            <label class="lbl-inline" for="osdSep">Ngăn cách</label>
+            <select id="osdSep" class="input w-152">
+              <option value=" - ">Gạch ngang ( - )</option>
+              <option value="_">Gạch dưới (_)</option>
+              <option value=" ">Khoảng trắng ( )</option>
+              <option value="">Không ngăn cách</option>
+            </select>
+            <button id="btnRecalcOsd" class="btn btn-soft" type="button">Tính lại tên mới</button>
+            <label class="check-label ml-1">
+              <input id="osdEnableDisplay" type="checkbox" checked />
+              Bật hiển thị tên trên hình
+            </label>
+            <button id="btnApplyOsd" class="btn btn-primary ml-auto" type="button" disabled>Áp dụng OSD đã chọn</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: TRACKING VẬT THỂ -->
+      <section id="tab-tracking" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Tracking vật thể (Auto-Tracking PTZ)</h2>
+            <span class="hint">Chỉ áp dụng cho mắt PTZ; camera cố định tự động bỏ qua</span>
+          </div>
+          <div class="form-row">
+            <label for="trackingProtoOverride">Giao thức</label>
+            <select id="trackingProtoOverride" class="input w-224">
+              <option value="auto">Tự động nhận diện theo hãng</option>
+              <option value="hikvision">Hikvision / Ezviz (ISAPI)</option>
+              <option value="dahua">Dahua / KBVision (CGI)</option>
+              <option value="onvif">ONVIF PTZ (Auxiliary)</option>
+            </select>
+            <button id="btnRefreshTracking" class="btn btn-soft" type="button" disabled>Đọc lại trạng thái</button>
+            <div class="btn-group ml-auto">
+              <button id="btnTabTrackOn" class="btn btn-success" type="button" disabled>Bật Tracking PTZ</button>
+              <button id="btnTabTrackOff" class="btn btn-warning" type="button" disabled>Tắt Tracking PTZ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: MOTION DETECTION -->
+      <section id="tab-motion" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Bật / Tắt phát hiện chuyển động (Motion Detection)</h2>
+            <span class="hint">Hỗ trợ Hikvision ISAPI &amp; Dahua/KBVision CGI · Giữ nguyên vùng quét chuyển động hiện có trên camera</span>
+          </div>
+          <div class="form-row">
+            <label for="motionProtoOverride">Giao thức</label>
+            <select id="motionProtoOverride" class="input w-224">
+              <option value="auto">Tự động nhận diện theo hãng</option>
+              <option value="hikvision">Hikvision / Ezviz (ISAPI)</option>
+              <option value="dahua">Dahua / KBVision (CGI)</option>
+            </select>
+            <label class="lbl-inline" for="motionDynSelect">Dynamic Analysis</label>
+            <select id="motionDynSelect" class="input w-136">
+              <option value="keep">Giữ nguyên</option>
+              <option value="on">Bật khung xanh</option>
+              <option value="off">Tắt khung xanh</option>
+            </select>
+            <label class="check-label ml-1">
+              <input id="motionChangeSens" type="checkbox" />
+              Đặt độ nhạy (0–100)
+            </label>
+            <input id="motionSensInput" type="number" class="input w-72 mono" value="60" min="0" max="100" disabled />
+          </div>
+          <div class="panel-actions">
+            <button id="btnRefreshMotion" class="btn btn-soft" type="button" disabled>Đọc trạng thái Motion</button>
+            <div class="btn-group ml-auto">
+              <button id="btnMotionOn" class="btn btn-success" type="button" disabled>Bật Motion Detection</button>
+              <button id="btnMotionOff" class="btn btn-warning" type="button" disabled>Tắt Motion Detection</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: RTSP & ONVIF -->
+      <section id="tab-rtsp" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Liên kết RTSP &amp; Bật/Tắt ONVIF hàng loạt</h2>
+            <span class="hint">Tạo nhanh link RTSP Main/Sub theo từng hãng, kiểm tra kết nối RTSP và bật ONVIF để gắn đầu ghi khác hãng</span>
+          </div>
+          <div class="grid-2-col">
+            <div class="sub-box sub-box-stack">
+              <div>
+                <div class="sub-box-title">Kiểm tra &amp; Tạo bảng link RTSP</div>
+                <p class="hint mt-1">Tự động sinh đường dẫn RTSP chuẩn Hikvision, Dahua/KBVision, Uniview, ONVIF và gửi gói tin <code>OPTIONS</code> kiểm tra cổng 554/8554.</p>
+              </div>
+              <div class="form-row mt-2">
+                <button id="btnTestRtsp" class="btn btn-primary" type="button" disabled>Kiểm tra kết nối RTSP đã chọn</button>
+                <button id="btnCopyAllRtsp" class="btn btn-soft" type="button" disabled>Sao chép tất cả link RTSP</button>
+              </div>
+            </div>
+
+            <div class="sub-box">
+              <div class="sub-box-title">Bật/Tắt ONVIF &amp; Tài khoản ONVIF</div>
+              <div class="form-row mt-2">
+                <label class="check-label">
+                  <input id="onvifCreateUser" type="checkbox" />
+                  Tạo / cập nhật tài khoản ONVIF riêng
+                </label>
+              </div>
+              <div id="onvifUserFields" class="form-row mt-1 hidden">
+                <input id="onvifUser" type="text" class="input w-136" value="admin" placeholder="ONVIF User" />
+                <input id="onvifPass" type="password" class="input w-160" placeholder="ONVIF Password" />
+              </div>
+              <div class="form-row mt-2">
+                <button id="btnOnvifEnable" class="btn btn-success" type="button" disabled>Bật ONVIF đã chọn</button>
+                <button id="btnOnvifDisable" class="btn btn-warning" type="button" disabled>Tắt ONVIF đã chọn</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 8: HỆ THỐNG & BÁO CÁO -->
+      <section id="tab-system" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Bảo trì thiết bị, Sao lưu &amp; Lịch sử công trình</h2>
+            <span class="hint">Kiểm tra kết nối sau khi đổi IP, khởi động lại hàng loạt và xuất biên bản bàn giao</span>
+          </div>
+          <div class="grid-2-col">
+            <div class="sub-box sub-box-stack">
+              <div>
+                <div class="sub-box-title">Kiểm tra sống/chết (Ping) &amp; Khởi động lại</div>
+                <p class="hint mt-1">Kiểm tra độ trễ kết nối TCP tới từng camera hoặc gửi lệnh khởi động lại hàng loạt sau khi đổi IP/Video.</p>
+              </div>
+              <div class="form-row mt-2">
+                <button id="btnBatchPing" class="btn btn-primary" type="button" disabled>Ping / Kiểm tra Online</button>
+                <button id="btnBatchReboot" class="btn btn-danger" type="button" disabled>Khởi động lại (Reboot)</button>
+              </div>
+            </div>
+
+            <div class="sub-box sub-box-stack">
+              <div>
+                <div class="sub-box-title">Sao lưu / Phục hồi cấu hình &amp; Bàn giao</div>
+                <p class="hint mt-1">Đọc cấu hình thực tế từ các camera ra file JSON dự phòng, hoặc nạp lại danh sách để đối chiếu.</p>
+              </div>
+              <div class="form-row mt-2">
+                <button id="btnExportXlsxTab" class="btn btn-success" type="button" disabled>Xuất Excel (.xlsx)</button>
+                <button id="btnBackupConfig" class="btn btn-soft" type="button" disabled>Sao lưu cấu hình (JSON)</button>
+                <button id="btnRestoreBackup" class="btn btn-soft" type="button">Nạp file sao lưu</button>
+                <input id="backupFileInput" type="file" accept=".json" class="hidden" />
+              </div>
+            </div>
+          </div>
+
+          <div class="history-box mt-2">
+            <div class="log-header">
+              <span class="card-title">Lịch sử thao tác công trình (lưu cục bộ)</span>
+              <div class="log-actions">
+                <button id="btnExportHistory" class="btn-link" type="button">Xuất lịch sử (JSON)</button>
+                <button id="btnClearHistory" class="btn-link" type="button">Xóa lịch sử</button>
+              </div>
+            </div>
+            <div id="historyList" class="history-list">
+              <span class="hint">Chưa có lịch sử thao tác nào.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Action, Manual IP, CSV Import/Export & Search Toolbar -->
+    <div class="action-toolbar">
+      <div class="toolbar-left">
+        <button id="btnScan" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Quét camera</span>
+        </button>
+        <button id="btnStop" class="btn btn-danger" type="button" disabled>Dừng</button>
+        <button id="btnManualIp" class="btn btn-soft" type="button" title="Thêm IP thủ công (hữu ích khi qua VLAN/VPN)">+ Thêm IP</button>
+        <label class="check-label ml-1">
+          <input id="checkAll" type="checkbox" />
+          Chọn tất cả
+        </label>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="searchInput" type="search" class="input search-input" placeholder="Tìm IP, MAC, Model, Serial..." />
+        </div>
+        <select id="brandFilter" class="input w-136" aria-label="Lọc theo hãng">
+          <option value="all">Tất cả hãng</option>
+          <option value="hikvision">Hikvision</option>
+          <option value="dahua">Dahua / KBVision</option>
+          <option value="onvif">ONVIF / Khác</option>
+          <option value="unactivated">Chưa kích hoạt</option>
+          <option value="errors">Chỉ xem mục lỗi</option>
+        </select>
+        <button id="btnImportCsv" class="btn btn-soft" type="button" title="Nhập kế hoạch IP / Tên OSD từ file CSV">Nhập CSV</button>
+        <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+        <button id="btnCsvTemplate" class="btn btn-soft" type="button" title="Tải file CSV mẫu để điền IP mới & Tên OSD">Mẫu CSV</button>
+        <button id="btnExportXlsx" class="btn btn-success" type="button" disabled title="Xuất danh sách camera ra file Excel chuẩn (.xlsx) kèm bảng tổng quan">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8M10 9H8"/></svg>
+          Xuất Excel
+        </button>
+        <button id="btnExportCsv" class="btn btn-soft" type="button" disabled title="Xuất danh sách camera ra file CSV">Xuất CSV</button>
+        <span id="selectedInfo" class="badge-count">Đã chọn: 0 / 0</span>
+      </div>
+    </div>
+
+    <!-- Camera Data Table -->
+    <div class="card table-card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr id="cameraHead"></tr></thead>
+          <tbody id="cameraTbody">
+            <tr>
+              <td class="empty-row">Nhấn <strong>Quét camera</strong> hoặc <strong>+ Thêm IP</strong> để bắt đầu.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="progress-row">
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width:0%"></div>
+      </div>
+      <span id="progressCounter" class="progress-counter mono">0/0</span>
+    </div>
+
+    <!-- Activity Log Console -->
+    <section class="card log-card">
+      <div class="log-header">
+        <span class="card-title">Nhật ký thao tác</span>
+        <div class="log-actions">
+          <button id="btnCopyLog" class="btn-link" type="button">Sao chép</button>
+          <button id="btnClearLog" class="btn-link" type="button">Xóa log</button>
+        </div>
+      </div>
+      <div id="logBox" class="log-box"></div>
+    </section>
+  </div>
+
+  <!-- MODAL 1: Snapshot Preview + Quick OSD Rename -->
+  <div id="snapshotModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="snapModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="snapModalTitle" class="modal-title">Ảnh chụp nhanh Camera</h3>
+          <p id="snapModalMeta" class="hint"></p>
+        </div>
+        <button type="button" class="btn btn-icon btn-soft modal-close" data-close="snapshotModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="snapPreviewWrap" class="snap-preview-wrap">
+          <div id="snapSpinner" class="snap-loading">Đang tải ảnh từ camera...</div>
+          <img id="snapImage" class="snap-image hidden" alt="Ảnh chụp nhanh từ camera" />
+          <div id="snapError" class="snap-error hidden"></div>
+        </div>
+        <div class="form-row mt-2">
+          <label for="snapOsdInput">Đặt tên OSD nhanh:</label>
+          <input id="snapOsdInput" type="text" class="input snap-osd-input" placeholder="Nhập tên vị trí camera..." />
+          <button id="btnSnapSaveOsd" type="button" class="btn btn-primary">Lưu OSD ngay</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSnapReload" type="button" class="btn btn-soft">Tải lại ảnh</button>
+        <a id="btnSnapDownload" class="btn btn-soft hidden" download="snapshot.jpg">Lưu ảnh (.jpg)</a>
+        <button type="button" class="btn btn-soft ml-auto" data-close="snapshotModal">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Add Manual IP(s) -->
+  <div id="manualIpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="manualIpTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="manualIpTitle" class="modal-title">Thêm địa chỉ IP thủ công</h3>
+          <p class="hint">Mỗi dòng 1 địa chỉ (hỗ trợ <code>IP</code> hoặc <code>IP:Port</code>), hữu ích khi camera ở VLAN/VPN khác</p>
+        </div>
+        <button type="button" class="btn btn-icon btn-soft modal-close" data-close="manualIpModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="manualIpTextarea" class="textarea mono" rows="5" placeholder="192.168.1.64&#10;192.168.1.108:8080&#10;10.10.20.15"></textarea>
+        <div class="form-row mt-2">
+          <div class="field">
+            <label for="manualBrandSelect">Hãng mặc định</label>
+            <select id="manualBrandSelect" class="input w-184">
+              <option value="">Tự động (ONVIF)</option>
+              <option value="Hikvision">Hikvision / Ezviz</option>
+              <option value="Dahua">Dahua / KBVision</option>
+              <option value="Uniview">Uniview</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="manualDefaultPort">Cổng HTTP mặc định</label>
+            <input id="manualDefaultPort" type="number" class="input w-88" value="80" min="1" max="65535" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-close="manualIpModal">Hủy</button>
+        <button id="btnManualIpConfirm" type="button" class="btn btn-primary">Thêm vào danh sách</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Per-Camera Credentials & Override -->
+  <div id="camAuthModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="camAuthTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="camAuthTitle" class="modal-title">Cấu hình riêng cho camera</h3>
+          <p id="camAuthMeta" class="hint"></p>
+        </div>
+        <button type="button" class="btn btn-icon btn-soft modal-close" data-close="camAuthModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="camAuthUser">User riêng (để trống = dùng chung)</label>
+            <input id="camAuthUser" type="text" class="input" placeholder="admin" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="camAuthPass">Mật khẩu riêng</label>
+            <input id="camAuthPass" type="text" class="input" placeholder="Mật khẩu riêng..." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="camAuthPort">Cổng HTTP</label>
+            <input id="camAuthPort" type="number" class="input mono" min="1" max="65535" />
+          </div>
+          <div class="field">
+            <label for="camAuthProto">Giao thức ép buộc</label>
+            <select id="camAuthProto" class="input">
+              <option value="auto">Tự động nhận diện</option>
+              <option value="hikvision">Hikvision (ISAPI/SADP)</option>
+              <option value="dahua">Dahua / KBVision (CGI)</option>
+              <option value="onvif">ONVIF chuẩn</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="camAuthCustomIp">IP đích tùy chỉnh (ghi đè quy tắc dải IP chung)</label>
+            <input id="camAuthCustomIp" type="text" class="input mono" placeholder="VD: 192.168.2.55 (để trống để theo quy tắc chung)" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCamAuthReset" type="button" class="btn btn-soft">Xóa cấu hình riêng</button>
+        <button type="button" class="btn btn-soft ml-auto" data-close="camAuthModal">Hủy</button>
+        <button id="btnCamAuthSave" type="button" class="btn btn-primary">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Project Profile Manager & Team Sync -->
+  <div id="projectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="projectModalTitle" class="modal-title">Hồ sơ dự án &amp; Đồng bộ nhóm</h3>
+          <p class="hint">Lưu ra tệp dùng chung (NAS / OneDrive / Google Drive) hoặc đồng bộ Cloud để cả công ty cùng thấy</p>
+        </div>
+        <button type="button" class="btn btn-icon btn-soft modal-close" data-close="projectModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div class="segmented-control" role="tablist">
+            <button id="projModalTabList" type="button" class="seg-btn active">Danh sách hồ sơ</button>
+            <button id="projModalTabSync" type="button" class="seg-btn">Cài đặt đồng bộ nhóm</button>
+          </div>
+          <span id="syncStatusBadge" class="pill pill-neutral">Chưa đồng bộ</span>
+        </div>
+
+        <!-- Panel A: Project CRUD & List -->
+        <div id="projModalPanelList">
+          <div class="sub-box">
+            <div id="projectFormHeading" class="sub-box-title">Thêm hồ sơ dự án mới</div>
+            <div class="form-grid-2 mt-2">
+              <div class="field">
+                <label for="projName">Tên dự án / công trình *</label>
+                <input id="projName" type="text" class="input" placeholder="VD: Nhà máy Bình Dương - Khu A" />
+              </div>
+              <div class="field">
+                <label for="projNote">Địa chỉ / Ghi chú</label>
+                <input id="projNote" type="text" class="input" placeholder="VD: 24 cam Hikvision · Switch tầng 1" />
+              </div>
+              <div class="field">
+                <label for="projDstPrefix">Dải IP đích (3 cụm đầu)</label>
+                <input id="projDstPrefix" type="text" class="input mono" placeholder="192.168.2" />
+              </div>
+              <div class="field">
+                <label for="projGateway">Gateway đích</label>
+                <input id="projGateway" type="text" class="input mono" placeholder="192.168.2.1" />
+              </div>
+              <div class="field">
+                <label for="projOsdPrefix">Tiền tố OSD</label>
+                <input id="projOsdPrefix" type="text" class="input" placeholder="VD: K894" />
+              </div>
+              <div class="field">
+                <label for="projUser">Tài khoản &amp; Cổng HTTP</label>
+                <div class="form-row">
+                  <input id="projUser" type="text" class="input w-120" value="admin" />
+                  <input id="projPort" type="number" class="input w-80 mono" value="80" min="1" max="65535" />
+                </div>
+              </div>
+            </div>
+            <div class="form-row mt-2">
+              <label class="check-label">
+                <input id="projIncludeCurrent" type="checkbox" checked />
+                Lưu kèm cấu hình Video/Giờ &amp; danh sách camera hiện tại
+              </label>
+              <div class="btn-group ml-auto">
+                <button id="btnProjResetForm" type="button" class="btn btn-soft btn-sm hidden">Hủy sửa</button>
+                <button id="btnProjSubmit" type="button" class="btn btn-primary btn-sm">Thêm hồ sơ mới</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-2">
+            <div class="log-header">
+              <span class="card-title">Danh sách hồ sơ công ty</span>
+              <div class="log-actions">
+                <button id="btnExportProjects" type="button" class="btn-link">Xuất tất cả (JSON)</button>
+                <button id="btnImportProjects" type="button" class="btn-link">Nhập từ JSON</button>
+                <input id="projectsFileInput" type="file" accept=".json" class="hidden" />
+              </div>
+            </div>
+            <div id="projectListWrap" class="project-list"></div>
+          </div>
+        </div>
+
+        <!-- Panel B: Team Sync Settings -->
+        <div id="projModalPanelSync" class="hidden">
+          <div class="sub-box">
+            <div class="sub-box-title">Cấu hình chia sẻ dữ liệu giữa các máy trong công ty</div>
+            <p class="hint mt-1">Hệ thống tự gộp thông minh theo ID &amp; thời gian (Smart Merge) nên nhiều kỹ thuật viên cùng thêm dự án sẽ không ghi đè mất dữ liệu của nhau.</p>
+            <div class="form-grid-2 mt-2">
+              <div class="field">
+                <label for="syncAuthorName">Tên kỹ thuật viên (hiển thị người tạo/sửa)</label>
+                <input id="syncAuthorName" type="text" class="input" placeholder="VD: Nguyễn Văn A" />
+              </div>
+              <div class="field">
+                <label for="syncCloudMode">Cách đồng bộ nhóm</label>
+                <select id="syncCloudMode" class="input">
+                  <option value="none">Tệp dùng chung (NAS / OneDrive / Google Drive)</option>
+                  <option value="firebase">Cloud: Firebase Realtime Database</option>
+                  <option value="http">Cloud: HTTP JSON API (Server công ty / Supabase)</option>
+                </select>
+              </div>
+              <div class="field span-2">
+                <label for="syncDataFilePath">Đường dẫn tệp/thư mục lưu dữ liệu chung (hỗ trợ NAS \\Server\Share hoặc OneDrive/Google Drive Desktop)</label>
+                <input id="syncDataFilePath" type="text" class="input mono" placeholder="Mặc định: cạnh file MyToolCamera.exe (VD: \\192.168.1.10\KyThuat\mytoolcamera-data.json)" />
+              </div>
+              <div id="syncCloudFields" class="field span-2 hidden">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="syncCloudUrl">Cloud Database / API URL</label>
+                    <input id="syncCloudUrl" type="text" class="input mono" placeholder="https://ten-du-an.firebaseio.com/mytoolcamera.json" />
+                  </div>
+                  <div class="field">
+                    <label for="syncCloudToken">Token / Secret (tùy chọn)</label>
+                    <input id="syncCloudToken" type="password" class="input mono" placeholder="Firebase secret hoặc Bearer token..." />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-row mt-2">
+              <label class="check-label">
+                <input id="syncAutoSync" type="checkbox" checked />
+                Tự động đồng bộ mỗi khi lưu
+              </label>
+              <label class="check-label ml-2">
+                <input id="syncIncludePass" type="checkbox" />
+                Đẩy kèm mật khẩu riêng của camera lên Cloud
+              </label>
+              <button id="btnSaveSyncConfig" type="button" class="btn btn-primary btn-sm ml-auto">Lưu &amp; Đồng bộ ngay</button>
+            </div>
+            <p class="hint mt-2">Mẹo triển khai cho công ty: Cấu hình 1 lần trên máy quản lý rồi gửi chung 2 tệp <code>MyToolCamera.exe</code> + <code>mytoolcamera-sync.json</code> cho các kỹ thuật viên khác — ai mở lên cũng tự kết nối cùng nguồn dữ liệu công ty.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnModalSyncNow" type="button" class="btn btn-soft">Đồng bộ ngay</button>
+        <button type="button" class="btn btn-soft ml-auto" data-close="projectModal">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
